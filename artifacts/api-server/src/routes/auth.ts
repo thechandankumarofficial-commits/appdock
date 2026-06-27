@@ -1,10 +1,25 @@
-import { Router } from "express";
+import { Router, type Request, type Response, type NextFunction } from "express";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
 import { db, usersTable, sessionsTable } from "@workspace/db";
 import { LoginBody } from "@workspace/api-zod";
 
 const router = Router();
+
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const token = auth.slice(7);
+  const [session] = await db.select().from(sessionsTable).where(eq(sessionsTable.token, token));
+  if (!session || session.expiresAt < new Date()) {
+    res.status(401).json({ error: "Session expired" });
+    return;
+  }
+  next();
+}
 
 function generateToken(): string {
   return crypto.randomBytes(32).toString("hex");

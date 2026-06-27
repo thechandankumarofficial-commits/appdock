@@ -8,6 +8,7 @@ import commandsRouter from "./commands";
 import dashboardRouter from "./dashboard";
 import packagesRouter from "./packages";
 import telegramRouter from "./telegram";
+import settingsRouter from "./settings";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(commandsRouter);
 router.use(dashboardRouter);
 router.use(packagesRouter);
 router.use(telegramRouter);
+router.use(settingsRouter);
 
 export default router;
