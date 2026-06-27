@@ -111,12 +111,22 @@ router.post("/devices/:deviceId/ping", async (req, res): Promise<void> => {
   res.json({ success: true, message: "Ping sent successfully", commandId: log.id });
 });
 
-router.get("/download/link", async (_req, res): Promise<void> => {
+router.get("/download/link", async (req, res): Promise<void> => {
+  const host = req.headers.host ?? "localhost";
+  const protocol = req.headers["x-forwarded-proto"] ?? "https";
+  const baseUrl = `${protocol}://${host}`;
   res.json({
-    downloadUrl: "https://appdock.app/download/appdock-latest.apk",
+    downloadUrl: `${baseUrl}/api/download/apk`,
     version: "v1.02",
     qrCodeUrl: null,
     instructions: "Download and install the APK on your Android device. Enable 'Install from unknown sources' in your device settings if prompted. Open the app and enter your User ID and Security PIN to register the device.",
+  });
+});
+
+router.get("/download/apk", async (_req, res): Promise<void> => {
+  res.status(404).json({
+    error: "No APK file uploaded yet. Upload your APK to the server to enable downloads.",
+    hint: "Place your APK file at artifacts/api-server/uploads/appdock.apk",
   });
 });
 
