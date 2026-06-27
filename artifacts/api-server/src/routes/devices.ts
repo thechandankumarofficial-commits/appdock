@@ -111,19 +111,44 @@ router.post("/devices/:deviceId/ping", async (req, res): Promise<void> => {
   res.json({ success: true, message: "Ping sent successfully", commandId: log.id });
 });
 
-router.get("/download/link", async (_req, res): Promise<void> => {
+router.get("/download/link", async (req, res): Promise<void> => {
   const { appSettings } = await import("@workspace/db/schema");
   const { eq } = await import("drizzle-orm");
+  const path = await import("path");
+  const fs = await import("fs");
 
   const [urlRow] = await db.select().from(appSettings).where(eq(appSettings.key, "apk_download_url"));
   const [verRow] = await db.select().from(appSettings).where(eq(appSettings.key, "apk_version"));
 
+  // Check if local APK file exists
+  const localApk = path.join(process.cwd(), "uploads", "appdock.apk");
+  const localExists = fs.existsSync(localApk);
+
+  const host = req.headers.host ?? "localhost";
+  const protocol = req.headers["x-forwarded-proto"] ?? "https";
+  const localApkUrl = `${protocol}://${host}/api/download/apk`;
+
   res.json({
-    downloadUrl: urlRow?.value ?? null,
+    downloadUrl: urlRow?.value ?? (localExists ? localApkUrl : null),
     version: verRow?.value ?? "v1.02",
     qrCodeUrl: null,
     instructions: "Download and install the APK on your Android device. Enable 'Install from unknown sources' in your device settings if prompted. Open the app and enter your User ID and Security PIN to register the device.",
   });
+});
+
+router.get("/download/apk", async (_req, res): Promise<void> => {
+  const path = await import("path");
+  const fs = await import("fs");
+  const apkPath = path.join(process.cwd(), "uploads", "appdock.apk");
+
+  if (!fs.existsSync(apkPath)) {
+    res.status(404).json({ error: "APK not found on server." });
+    return;
+  }
+
+  res.setHeader("Content-Type", "application/vnd.android.package-archive");
+  res.setHeader("Content-Disposition", "attachment; filename=appdock.apk");
+  res.sendFile(apkPath);
 });
 
 export default router;
