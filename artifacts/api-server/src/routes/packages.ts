@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { eq } from "drizzle-orm";
-import { db, packagesTable, userPackagesTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+import { db, packagesTable, userPackagesTable, sessionsTable, usersTable } from "@workspace/db";
 
 const router = Router();
 
@@ -10,10 +10,29 @@ router.get("/packages", async (_req, res): Promise<void> => {
 });
 
 router.get("/packages/my", async (req, res): Promise<void> => {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const token = auth.slice(7);
+
+  const [session] = await db.select().from(sessionsTable).where(eq(sessionsTable.token, token));
+  if (!session || session.expiresAt < new Date()) {
+    res.status(401).json({ error: "Session expired" });
+    return;
+  }
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, session.userId));
+  if (!user) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
   const [userPkg] = await db
     .select()
     .from(userPackagesTable)
-    .where(eq(userPackagesTable.active, true))
+    .where(and(eq(userPackagesTable.userId, user.id), eq(userPackagesTable.active, true)))
     .limit(1);
 
   if (!userPkg) {

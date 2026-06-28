@@ -170,6 +170,12 @@
   --ring: 226 100% 60%;
 }
 
+@keyframes scroll-logic {
+  0%   { transform: translateX(100vw); }
+  85%  { transform: translateX(-100%); }
+  100% { transform: translateX(-100%); }
+}
+
 @layer base {
   * {
     @apply border-border;
