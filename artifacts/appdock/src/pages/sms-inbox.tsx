@@ -1,7 +1,8 @@
-import React, { useState } from "react";
-import { useListSms, useListDevices, useGetMe, getListSmsQueryKey } from "@workspace/api-client-react";
-import { Search, Radio } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { useListSms, useGetMe, getListSmsQueryKey } from "@workspace/api-client-react";
+import { Search, Radio, Bell, BellOff } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useSmsPushNotifications } from "@/hooks/use-sms-notifications";
 
 function timeAgo(dateStr: string): string {
   const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
@@ -21,6 +22,16 @@ function formatDate(dateStr: string): string {
 export default function SmsInbox() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounce(search, 400);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>("default");
+
+  useEffect(() => {
+    if ("Notification" in window) setNotifPermission(Notification.permission);
+  }, []);
+
+  function requestNotifications() {
+    if (!("Notification" in window)) return;
+    Notification.requestPermission().then((perm) => setNotifPermission(perm));
+  }
 
   const queryParams = debouncedSearch ? { search: debouncedSearch } : {};
   const { data: smsData, isLoading, dataUpdatedAt } = useListSms(queryParams, {
@@ -31,8 +42,38 @@ export default function SmsInbox() {
   const messages = smsData?.messages ?? [];
   const total = smsData?.total ?? messages.length;
 
+  useSmsPushNotifications(messages, notifPermission === "granted");
+
   return (
     <div className="bg-gray-50 min-h-full">
+      {/* Push Notification Permission Banner */}
+      {notifPermission === "default" && (
+        <div className="bg-blue-50 border-b border-blue-100 px-4 py-2 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Bell className="w-4 h-4 text-blue-500 shrink-0" />
+            <span className="text-xs text-blue-700">Enable notifications to get alerts when new SMS arrive</span>
+          </div>
+          <button
+            onClick={requestNotifications}
+            className="text-xs font-semibold text-white bg-blue-500 hover:bg-blue-600 px-3 py-1 rounded shrink-0"
+          >
+            Enable
+          </button>
+        </div>
+      )}
+      {notifPermission === "granted" && (
+        <div className="bg-green-50 border-b border-green-100 px-4 py-1.5 flex items-center gap-2">
+          <Bell className="w-3.5 h-3.5 text-green-500" />
+          <span className="text-xs text-green-700 font-medium">Push notifications are ON — you'll be alerted on every new SMS</span>
+        </div>
+      )}
+      {notifPermission === "denied" && (
+        <div className="bg-gray-50 border-b border-gray-100 px-4 py-1.5 flex items-center gap-2">
+          <BellOff className="w-3.5 h-3.5 text-gray-400" />
+          <span className="text-xs text-gray-400">Notifications blocked — allow them in browser settings to receive alerts</span>
+        </div>
+      )}
+
       {/* Notification Banner */}
       <div className="bg-red-50 px-4 py-1.5 flex justify-end">
         <p className="text-xs text-red-600 font-medium text-right">
