@@ -1,123 +1,140 @@
 import React, { useState } from "react";
-import { useListSms, useListDevices, getListSmsQueryKey } from "@workspace/api-client-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { Search, ArrowDownLeft, ArrowUpRight, MessageSquare, Smartphone } from "lucide-react";
+import { useListSms, useListDevices, useGetMe, getListSmsQueryKey } from "@workspace/api-client-react";
+import { Search, Radio } from "lucide-react";
 import { useDebounce } from "@/hooks/use-debounce";
+
+function timeAgo(dateStr: string): string {
+  const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
+  if (diff < 60) return `${diff}s ago`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return `${Math.floor(diff / 86400)}d ago`;
+}
+
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleString("en-IN", {
+    month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true,
+  }).replace(",", "");
+}
 
 export default function SmsInbox() {
   const [search, setSearch] = useState("");
-  const debouncedSearch = useDebounce(search, 500);
-  const [deviceId, setDeviceId] = useState<string>("all");
+  const debouncedSearch = useDebounce(search, 400);
 
-  const queryParams = {
-    ...(debouncedSearch ? { search: debouncedSearch } : {}),
-    ...(deviceId !== "all" ? { deviceId: parseInt(deviceId, 10) } : {})
-  };
-
+  const queryParams = debouncedSearch ? { search: debouncedSearch } : {};
   const { data: smsData, isLoading } = useListSms(queryParams, {
-    query: { queryKey: getListSmsQueryKey(queryParams) }
+    query: { queryKey: getListSmsQueryKey(queryParams) },
   });
+  const { data: user } = useGetMe({ query: { retry: false } });
 
-  const { data: devices } = useListDevices();
+  const messages = smsData?.messages ?? [];
+  const total = smsData?.total ?? messages.length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">SMS Inbox</h1>
-          <p className="text-muted-foreground mt-1">View incoming and outgoing messages across your fleet.</p>
-        </div>
-        <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-          <div className="relative w-full sm:w-[250px]">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              type="search" 
-              placeholder="Search messages..." 
-              className="pl-8"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+    <div className="bg-gray-50 min-h-full">
+      {/* Notification Banner */}
+      <div className="bg-red-50 px-4 py-1.5 flex justify-end">
+        <p className="text-xs text-red-600 font-medium text-right">
+          APK सही हो गया है अब आप सभी अच्छे से काम कर सकते हैं{" "}
+          <span className="font-bold">The problem is solved, now you can work fine.</span>
+        </p>
+      </div>
+
+      {/* User Info Card */}
+      <div className="bg-white border-b border-gray-100 px-4 py-3">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-base font-bold text-gray-900">
+              User: {user?.userId ?? "—"}
+            </p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-sm text-gray-500">BOI</span>
+              <span className="text-xs font-semibold text-green-600 bg-green-50 border border-green-200 px-2 py-0.5 rounded">
+                VALID TILL JUL 7, 2026
+              </span>
+            </div>
           </div>
-          <Select value={deviceId} onValueChange={setDeviceId}>
-            <SelectTrigger className="w-full sm:w-[180px]">
-              <SelectValue placeholder="All Devices" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Devices</SelectItem>
-              {devices?.map(d => (
-                <SelectItem key={d.id} value={d.id.toString()}>{d.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <button className="bg-green-500 hover:bg-green-600 text-white text-xs font-bold px-3 py-1.5 rounded flex items-center gap-1.5">
+            <Radio className="w-3 h-3" />
+            LIVE STREAM
+          </button>
         </div>
       </div>
 
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[50px]"></TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead>Message</TableHead>
-                <TableHead>Device</TableHead>
-                <TableHead>Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">Loading messages...</TableCell>
-                </TableRow>
-              ) : smsData?.messages && smsData.messages.length > 0 ? (
-                smsData.messages.map((msg) => (
-                  <TableRow key={msg.id}>
-                    <TableCell>
-                      {msg.direction === "inbound" ? (
-                        <div className="bg-emerald-500/10 p-2 rounded-full text-emerald-500 w-8 h-8 flex items-center justify-center">
-                          <ArrowDownLeft className="h-4 w-4" />
-                        </div>
-                      ) : (
-                        <div className="bg-blue-500/10 p-2 rounded-full text-blue-500 w-8 h-8 flex items-center justify-center">
-                          <ArrowUpRight className="h-4 w-4" />
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-medium whitespace-nowrap">
-                      {msg.direction === "inbound" ? msg.sender : msg.recipient}
-                    </TableCell>
-                    <TableCell className="max-w-[300px] sm:max-w-[400px]">
-                      <div className="truncate" title={msg.body}>{msg.body}</div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap">
-                        <Smartphone className="h-3 w-3" />
-                        {msg.deviceName}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap text-sm">
-                      {new Date(msg.timestamp).toLocaleString()}
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={5} className="h-32 text-center">
-                    <div className="flex flex-col items-center justify-center text-muted-foreground">
-                      <MessageSquare className="h-8 w-8 mb-2 opacity-50" />
-                      <p>No messages found</p>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      {/* Search */}
+      <div className="bg-white px-4 py-2 border-b border-gray-100">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            type="search"
+            placeholder="Search sender, message, number..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded text-sm outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100"
+          />
+        </div>
+      </div>
+
+      {/* Section Header */}
+      <div className="px-4 py-2 bg-gray-50">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          Incoming Messages ({total.toLocaleString()})
+        </span>
+      </div>
+
+      {/* Message List */}
+      <div className="divide-y divide-gray-100">
+        {isLoading ? (
+          <div className="p-8 text-center text-gray-400 text-sm">Loading messages...</div>
+        ) : messages.length === 0 ? (
+          <div className="p-8 text-center text-gray-400 text-sm">No messages found</div>
+        ) : (
+          messages.map((msg, idx) => (
+            <div key={msg.id} className="bg-white px-4 py-3">
+              {/* Top row: badge + ID + device */}
+              <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center gap-2">
+                  <span className="bg-slate-700 text-white text-[10px] font-bold px-2 py-0.5 rounded">
+                    #{idx + 1}
+                  </span>
+                  <span className="text-[10px] text-gray-400 font-mono">
+                    ID: {String(msg.id).padStart(8, "0").slice(0, 16)}
+                  </span>
+                </div>
+                <span className="text-[10px] text-gray-500 font-medium">
+                  {msg.deviceName ?? "Unknown Device"}
+                </span>
+              </div>
+
+              {/* From / To */}
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-sm font-bold text-gray-900">
+                  From: <span className="text-blue-700">{msg.sender ?? msg.recipient}</span>
+                </span>
+                <span className="text-xs text-gray-500">
+                  To: <span className="font-semibold text-gray-700">SIM 1</span>
+                </span>
+              </div>
+
+              {/* Message body */}
+              <p className="text-sm text-gray-700 leading-relaxed mb-2 whitespace-pre-wrap break-words">
+                {msg.body}
+              </p>
+
+              {/* Bottom row: date + time ago */}
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-gray-400">
+                  {formatDate(msg.timestamp)}
+                </span>
+                <span className="text-[11px] text-blue-500 font-medium">
+                  {timeAgo(msg.timestamp)}
+                </span>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }

@@ -1,84 +1,60 @@
 import React from "react";
 import { useGetDashboardSummary } from "@workspace/api-client-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Activity, Smartphone, Signal, SignalLow, MessageSquare, ListTodo } from "lucide-react";
+import { Smartphone, Signal, MessageSquare, Activity } from "lucide-react";
 
 export default function Dashboard() {
   const { data: summary, isLoading } = useGetDashboardSummary();
 
-  if (isLoading) {
-    return <div className="p-8">Loading dashboard...</div>;
-  }
+  const stats = [
+    { label: "Total Devices",  value: summary?.totalDevices ?? 0,  sub: null,                             icon: Smartphone,   color: "text-blue-500",   bg: "bg-blue-50"   },
+    { label: "Online Now",     value: summary?.onlineDevices ?? 0, sub: `of ${summary?.totalDevices ?? 0}`, icon: Signal,       color: "text-green-500",  bg: "bg-green-50"  },
+    { label: "SMS Today",      value: summary?.todaySms ?? 0,      sub: `${summary?.totalSms ?? 0} total`,  icon: MessageSquare, color: "text-purple-500", bg: "bg-purple-50" },
+    { label: "Commands Sent",  value: summary?.recentCommands ?? 0, sub: "last 24h",                        icon: Activity,     color: "text-orange-500", bg: "bg-orange-50" },
+  ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">System Overview</h1>
-        <p className="text-muted-foreground mt-1">Real-time status of your device fleet.</p>
+    <div className="p-4 space-y-4">
+      {/* Page title */}
+      <div className="pt-1">
+        <h1 className="text-lg font-bold text-gray-900">System Overview</h1>
+        <p className="text-xs text-gray-500">Real-time status of your device fleet</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Devices</CardTitle>
-            <Smartphone className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summary?.totalDevices || 0}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Online Status</CardTitle>
-            <Signal className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summary?.onlineDevices || 0} <span className="text-sm font-normal text-muted-foreground">/ {summary?.totalDevices || 0}</span></div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">SMS Volume</CardTitle>
-            <MessageSquare className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summary?.todaySms || 0} <span className="text-sm font-normal text-muted-foreground">today</span></div>
-            <p className="text-xs text-muted-foreground">{summary?.totalSms || 0} all-time</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Commands</CardTitle>
-            <ListTodo className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{summary?.pendingCommands || 0}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <Card className="col-span-4">
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {summary?.recentActivity?.length ? summary.recentActivity.map((activity) => (
-                <div key={activity.id} className="flex items-center gap-4 text-sm border-b border-border/50 pb-2 last:border-0">
-                  <Activity className="h-4 w-4 text-muted-foreground" />
-                  <div className="flex-1">
-                    <p className="font-medium leading-none">{activity.description}</p>
-                    <p className="text-xs text-muted-foreground mt-1">{new Date(activity.timestamp).toLocaleString()}</p>
-                  </div>
-                  <div className="text-xs px-2 py-1 bg-muted rounded-md capitalize">{activity.type}</div>
-                </div>
-              )) : (
-                <div className="text-center text-muted-foreground py-8">No recent activity</div>
-              )}
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 gap-3">
+        {stats.map(({ label, value, sub, icon: Icon, color, bg }) => (
+          <div key={label} className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+            <div className={`w-9 h-9 rounded-lg ${bg} flex items-center justify-center mb-3`}>
+              <Icon className={`w-5 h-5 ${color}`} />
             </div>
-          </CardContent>
-        </Card>
+            <p className="text-2xl font-bold text-gray-900">{isLoading ? "—" : value}</p>
+            <p className="text-xs text-gray-500 mt-0.5">{label}</p>
+            {sub && <p className="text-[10px] text-gray-400 mt-0.5">{sub}</p>}
+          </div>
+        ))}
+      </div>
+
+      {/* Quick links */}
+      <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Quick Access</p>
+        <div className="space-y-2">
+          {[
+            { label: "View SMS Inbox",      href: "/sms",              dot: "bg-green-400"  },
+            { label: "Send SMS",            href: "/sms/send",         dot: "bg-blue-400"   },
+            { label: "Broadcast Message",   href: "/sms/broadcast",    dot: "bg-purple-400" },
+            { label: "Manage Devices",      href: "/devices",          dot: "bg-orange-400" },
+            { label: "Call Forwarding",     href: "/forwarding",       dot: "bg-teal-400"   },
+            { label: "USSD Commands",       href: "/commands/ussd",    dot: "bg-yellow-400" },
+            { label: "Command Logs",        href: "/commands/logs",    dot: "bg-gray-400"   },
+            { label: "Telegram Settings",   href: "/telegram",         dot: "bg-sky-400"    },
+          ].map(({ label, href, dot }) => (
+            <a key={href} href={href} className="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
+              <span className={`w-2 h-2 rounded-full ${dot} shrink-0`} />
+              <span className="text-sm text-gray-700">{label}</span>
+              <span className="ml-auto text-gray-300 text-xs">›</span>
+            </a>
+          ))}
+        </div>
       </div>
     </div>
   );
