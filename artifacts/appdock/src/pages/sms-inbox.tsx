@@ -23,8 +23,8 @@ export default function SmsInbox() {
   const debouncedSearch = useDebounce(search, 400);
 
   const queryParams = debouncedSearch ? { search: debouncedSearch } : {};
-  const { data: smsData, isLoading } = useListSms(queryParams, {
-    query: { queryKey: getListSmsQueryKey(queryParams) },
+  const { data: smsData, isLoading, dataUpdatedAt } = useListSms(queryParams, {
+    query: { queryKey: getListSmsQueryKey(queryParams), refetchInterval: 5000 },
   });
   const { data: user } = useGetMe({ query: { retry: false } });
 
@@ -77,9 +77,13 @@ export default function SmsInbox() {
       </div>
 
       {/* Section Header */}
-      <div className="px-4 py-2 bg-gray-50">
+      <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
         <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
           Incoming Messages ({total.toLocaleString()})
+        </span>
+        <span className="flex items-center gap-1.5 text-[10px] text-green-600 font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+          LIVE
         </span>
       </div>
 
